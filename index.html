@@ -104,9 +104,9 @@ const PALS = {
   siamese:  mp(145, 95, 125, 95, 95, 85, 80),
   calico:   mp(135, 115, 110, 130, 95, 145, 90),
   cyber:    mp(10, 30, 110, 145, 45, 95, 130),
-  lusia:    mp(14, 34, 12, 28, 22, 58, 125),
-  ponchik:  mp(110, 145, 45, 105, 12, 38, 95),
-  bulochka: mp(175, 75, 145, 95, 105, 120, 75)
+  lusia:    mp(24, 46, 22, 44, 30, 62, 130),
+  ponchik:  mp(148, 107, 78, 108, 24, 52, 105),
+  bulochka: mp(182, 70, 152, 92, 112, 118, 75)
 };
 
 const FRUITS = [
@@ -637,24 +637,24 @@ function loop(now) {
           if ((nx + 0.35) ** 2 + (ny + 0.35) ** 2 < 0.28) df *= 0.22;
           else if ((nx - 0.4) ** 2 + (ny - 0.1) ** 2 < 0.25) df = Math.min(0.95, df * 1.25);
         } else if (it.t === 'lusia') {
-          if (ny > 0.52 && ny < 0.74) {
-            at = Math.abs(nx) < 0.18 ? 4 : 5;
+          if (ny >= 0.44 && ny <= 0.80 && Math.abs(nx) <= 0.88) {
+            at = (Math.abs(nx) <= 0.22 && ny >= 0.50) ? 4 : 18;
           }
         } else if (it.t === 'ponchik') {
-          if (ny > 0.46 && ((nx / 0.48) ** 2 + ((ny - 0.66) / 0.32) ** 2 <= 1.0)) {
+          if (ny >= 0.44 && ((nx / 0.50) ** 2 + ((ny - 0.68) / 0.34) ** 2 <= 1.0)) {
             at = 16;
           } else {
             const headStripe = ny < -0.35 && ny > -0.82 && Math.sin(nx * 14) > 0.45;
             const sideStripe = Math.abs(nx) > 0.55 && ny > -0.25 && ny < 0.55 && Math.sin(ny * 15) > 0.48;
-            if (headStripe || sideStripe) df *= 0.32;
+            if (headStripe || sideStripe) df *= 0.46;
           }
         } else if (it.t === 'bulochka') {
           if ((nx + 0.46) ** 2 + (ny + 0.48) ** 2 < 0.22) {
-            at = 1;
+            at = 17;
           } else if ((nx - 0.48) ** 2 + (ny - 0.08) ** 2 < 0.19) {
-            df *= 0.36;
+            df *= 0.42;
           } else if ((nx + 0.38) ** 2 + (ny - 0.42) ** 2 < 0.15) {
-            df *= 0.45;
+            at = 16;
           } else {
             df = Math.min(0.96, 0.58 + df * 0.42);
           }
@@ -760,7 +760,7 @@ function loop(now) {
   ctx.font = `bold ${Math.max(8, CH - 1)}px Consolas, "Courier New", monospace`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const baseLoc = [lc.bg, lc.c1, lc.c2, lc.c3, '#ffd728', '#ff8da1', lc.ui, '#fffa96'];
-  const fullPal = baseLoc.concat(PALS[it.t]).concat(['#f4f7fa']);
+  const fullPal = baseLoc.concat(PALS[it.t]).concat(['#f6f8fb', '#241e22', '#ff1e56']);
 
   let lastCol = '';
   for (let py = 0; py < H; py++) {
