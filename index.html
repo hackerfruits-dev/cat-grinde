@@ -2,33 +2,33 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
- content="width=device-width, initial-scale=1.0,
- maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HACKER CATS</title>
 <style>
   html, body {
-    position: fixed; inset: 0;
-    margin: 0; padding: 0;
-    width: 100%; height: 100dvh;
-    overflow: hidden; background: #000;
+    position: fixed; inset: 0; margin: 0; padding: 0;
+    width: 100%; height: 100dvh; overflow: hidden; background: #000;
     overscroll-behavior: none; touch-action: none;
     -webkit-user-select: none; user-select: none;
   }
-  canvas {
-    display: block;
-    width: 100%; height: 100%;
+  canvas { display: block; width: 100%; height: 100%; }
+  #fsBtn {
+    position: fixed; left: 4px; bottom: 4px;
+    width: 115px; height: 48px; opacity: 0; z-index: 10;
+    border: none; background: transparent; display: none;
   }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<button id="fsBtn" aria-label="Fullscreen"></button>
 <script>
 const cvs = document.getElementById('c');
 const ctx = cvs.getContext('2d', { alpha: false });
+const fsBtn = document.getElementById('fsBtn');
 let actx = null;
 function sfx(type, val = 0) {
   try {
@@ -115,14 +115,10 @@ const FRUITS = [
 ];
 
 const LOCS = [
-  { n: 'MATRIX', cost: 0, chars: '01', bg: '#000000',
-    c1: '#001807', c2: '#003510', c3: '#005c1c', ui: '#00dc5a', gm: 1.0, bm: 1.0 },
-  { n: 'CYBERCITY', cost: 1000, chars: '#+/', bg: '#04000a',
-    c1: '#140028', c2: '#2e0b54', c3: '#5a189a', ui: '#ff2a85', gm: 0.85, bm: 1.05 },
-  { n: 'DEEP SEA', cost: 3000, chars: 'oO.', bg: '#00050c',
-    c1: '#001024', c2: '#002855', c3: '#004e89', ui: '#48cae4', gm: 0.55, bm: 0.95 },
-  { n: 'SOLAR CORE', cost: 6000, chars: '*^~', bg: '#080100',
-    c1: '#1f030c', c2: '#4a040e', c3: '#801908', ui: '#ffba08', gm: 1.15, bm: 1.15 }
+  { n: 'MATRIX', cost: 0, chars: '01', bg: '#000000', c1: '#001807', c2: '#003510', c3: '#005c1c', ui: '#00dc5a', gm: 1.0, bm: 1.0 },
+  { n: 'CYBERCITY', cost: 1000, chars: '#+/', bg: '#04000a', c1: '#140028', c2: '#2e0b54', c3: '#5a189a', ui: '#ff2a85', gm: 0.85, bm: 1.05 },
+  { n: 'DEEP SEA', cost: 3000, chars: 'oO.', bg: '#00050c', c1: '#001024', c2: '#002855', c3: '#004e89', ui: '#48cae4', gm: 0.55, bm: 0.95 },
+  { n: 'SOLAR CORE', cost: 6000, chars: '*^~', bg: '#080100', c1: '#1f030c', c2: '#4a040e', c3: '#801908', ui: '#ffba08', gm: 1.15, bm: 1.15 }
 ];
 
 const GRAVS = [
@@ -186,9 +182,10 @@ function initGrid() {
   const vh = Math.floor(vv ? vv.height : window.innerHeight);
   if (vw < 50 || vh < 50) return;
   cvs.width = vw; cvs.height = vh;
-  isMob = vw < 820 || ('ontouchstart' in window && vw < 1024);
+  const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  isMob = hasTouch || vw < 820;
 
-  if (isMob) {
+  if (isMob && vw < 1024) {
     const cols = vw < vh ? 58 : 80;
     CW = Math.max(6, Math.floor(vw / cols));
     CH = Math.max(11, Math.round(CW * 1.75));
@@ -199,15 +196,12 @@ function initGrid() {
   W = Math.max(48, Math.floor(vw / CW));
   H = Math.max(24, Math.floor(vh / CH));
   GY = H - 1;
-  br = isMob ? Math.max(3.6, Math.min(4.6, Math.min(W, H) * 0.11))
-             : Math.max(4.5, H * 0.14);
+  br = (isMob && vw < 1024) ? Math.max(3.6, Math.min(4.6, Math.min(W, H) * 0.11)) : Math.max(4.5, H * 0.14);
   r = br * FRUITS[fi].sc;
 
   drops = Array.from({ length: W }, () => Math.floor(Math.random() * -H));
   spds = Array.from({ length: W }, () => 0.35 + Math.random() * 0.45);
-  grid = Array.from({ length: H }, () =>
-    Array.from({ length: W }, () => rndCh())
-  );
+  grid = Array.from({ length: H }, () => Array.from({ length: W }, () => rndCh()));
   x = Math.min(W - r * 2 - 2, Math.max(r * 2 + 2, x));
   y = Math.min(GY - r - 2, Math.max(r + 2, y));
   tx = Math.min(W - 10, Math.max(10, tx));
@@ -296,18 +290,22 @@ function getGridPos(clientX, clientY) {
   return { gx: (clientX - rect.left) / CW, gy: (clientY - rect.top) / CH };
 }
 function getHudWidth() { return Math.min(W - 2, 42); }
-function getShopBtnRect() { return { x: W - 19, y: GY - 3, w: 18, h: 3 }; }
-function getFsBtnRect() { return { x: 1, y: GY - 3, w: 12, h: 3 }; }
+function getShopBtnRect() { return { x: W - 19, y: GY - 4, w: 18, h: 3 }; }
+function getFsBtnRect() { return { x: 1, y: GY - 4, w: 13, h: 3 }; }
 function getMenuRect() {
   const mw = Math.min(W - 2, 42), mh = 11;
   return { x: Math.floor((W - mw) / 2), y: Math.floor((H - mh) / 2), w: mw, h: mh };
 }
 
+fsBtn.addEventListener('click', () => {
+  toggleFullScreen();
+  sfx('ui');
+});
+
 function hitTestUI(gx, gy) {
-  const sb = getShopBtnRect(), fb = getFsBtnRect();
+  const sb = getShopBtnRect();
   if (!mo) {
-    if (gx >= sb.x - 1 && gx <= sb.x + sb.w && gy >= sb.y - 1 && gy <= sb.y + sb.h) return 'toggle';
-    if (isMob && gx >= fb.x && gx <= fb.x + fb.w + 1 && gy >= fb.y - 1 && gy <= fb.y + fb.h) return 'fs';
+    if (gx >= sb.x - 1 && gx <= sb.x + sb.w && gy >= sb.y - 1 && gy <= sb.y + sb.h + 1) return 'toggle';
     const hw = getHudWidth();
     if (gx >= hud2X && gx <= hud2X + hw && gy >= Math.max(0, hud2Y) && gy <= hud2Y + 4) return 'toggle';
     return '';
@@ -330,7 +328,6 @@ function hitTestUI(gx, gy) {
 function handleUIClick(gx, gy) {
   const hit = hitTestUI(gx, gy);
   if (!hit) return false;
-  if (hit === 'fs') { toggleFullScreen(); sfx('ui'); return true; }
   if (hit === 'toggle') { mo = !mo; catCursor = fi; locCursor = li; sfx('ui'); return true; }
   if (hit === 'close') { mo = false; sfx('ui'); return true; }
   if (hit.startsWith('dec_')) { adjustOption(Number(hit.slice(4)), -1); return true; }
@@ -364,8 +361,7 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyW' || e.code === 'ArrowUp') { ms = (ms + 4) % 5; sfx('ui'); }
     if (e.code === 'KeyS' || e.code === 'ArrowDown') { ms = (ms + 1) % 5; sfx('ui'); }
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); tryBuy(); return; }
-    const dl = (e.code === 'KeyA' || e.code === 'ArrowLeft') ? -1 :
-               ((e.code === 'KeyD' || e.code === 'ArrowRight') ? 1 : 0);
+    const dl = (e.code === 'KeyA' || e.code === 'ArrowLeft') ? -1 : ((e.code === 'KeyD' || e.code === 'ArrowRight') ? 1 : 0);
     if (dl) adjustOption(ms, dl);
   } else {
     if (e.code === 'KeyF') {
@@ -387,7 +383,6 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 let touchPt = null, touchId = null;
 cvs.addEventListener('touchstart', e => {
   e.preventDefault();
-  try { window.scrollTo(0, 1); } catch (err) {}
   const t = e.changedTouches.item(0);
   if (!t) return;
   const { gx, gy } = getGridPos(t.clientX, t.clientY);
@@ -426,6 +421,7 @@ cvs.addEventListener('touchend', e => {
 cvs.addEventListener('touchcancel', () => { touchId = null; touchPt = null; });
 
 function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
+  fsBtn.style.display = (isMob && !mo) ? 'block' : 'none';
   let bw = Math.max(wForce, title.length + 6);
   for (let i = 0; i < lines.length; i++)
     if (lines[i].length + 4 > bw) bw = lines[i].length + 4;
@@ -540,12 +536,8 @@ function loop(now) {
 
   if (rm > 0) {
     for (let col = 0; col < W; col++) {
-      drops[col] = drops[col] <= H + 11
-        ? drops[col] + spds[col] * rm * dt
-        : Math.floor(Math.random() * -8 - 1);
-      if (Math.random() < 0.25) {
-        grid[Math.floor(Math.random() * GY)][col] = rndCh();
-      }
+      drops[col] = drops[col] <= H + 11 ? drops[col] + spds[col] * rm * dt : Math.floor(Math.random() * -8 - 1);
+      if (Math.random() < 0.25) grid[Math.floor(Math.random() * GY)][col] = rndCh();
       const hd = Math.floor(drops[col]);
       for (let k = 0; k < 12; k++) {
         const py = hd - k;
@@ -570,12 +562,9 @@ function loop(now) {
       const cx = Math.floor(tx) + dx, cy = Math.floor(ty) + dy;
       if (cx < 1 || cx >= W - 1 || cy < 1 || cy >= GY) continue;
       const fx = (dx * fDir) / fw, fy = dy;
-      const inBody = fx >= -3.8 && fx <= 4.2 &&
-        ((fx - 0.3) / 4.0) ** 2 + (fy / 2.2) ** 2 <= 1.0;
-      const inTail = fx >= -6.8 && fx <= -3.0 &&
-        Math.abs(fy) <= (-fx - 2.6) * 0.65;
-      const inFin = fx >= -1.2 && fx <= 1.0 && fy <= -1.8 && fy >= -2.9 &&
-        Math.abs(fx + 0.1) <= (fy + 3.1) * 0.8;
+      const inBody = fx >= -3.8 && fx <= 4.2 && ((fx - 0.3) / 4.0) ** 2 + (fy / 2.2) ** 2 <= 1.0;
+      const inTail = fx >= -6.8 && fx <= -3.0 && Math.abs(fy) <= (-fx - 2.6) * 0.65;
+      const inFin = fx >= -1.2 && fx <= 1.0 && fy <= -1.8 && fy >= -2.9 && Math.abs(fx + 0.1) <= (fy + 3.1) * 0.8;
       if (inBody || inTail || inFin) {
         const isEye = inBody && Math.abs(fx - 2.3) < 0.85 && fy === -1;
         const idx = cy * W + cx;
@@ -604,8 +593,7 @@ function loop(now) {
   const tailBX = x - dir * rx * 0.85, tailBY = y + ry * 0.35;
   for (let s = 0; s <= 12; s++) {
     const t = s / 12;
-    const txP = Math.round(tailBX - dir * t * rx * 0.75 +
-      Math.sin(tick * 0.14 + t * 3.5) * 1.4);
+    const txP = Math.round(tailBX - dir * t * rx * 0.75 + Math.sin(tick * 0.14 + t * 3.5) * 1.4);
     const tyP = Math.round(tailBY - t * ry * 1.15);
     if (txP >= 1 && txP < W - 1 && tyP >= 1 && tyP < GY) {
       const idx = tyP * W + txP;
@@ -625,10 +613,8 @@ function loop(now) {
       const nx = (px - Math.round(x)) * irx;
       const ny = (py - Math.round(y)) * iry;
       let at = 0, cd = grid[py][px];
-      const inLE = ny < -0.55 && ny > -1.42 &&
-        Math.abs(nx + 0.56 + (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
-      const inRE = ny < -0.55 && ny > -1.42 &&
-        Math.abs(nx - 0.56 - (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
+      const inLE = ny < -0.55 && ny > -1.42 && Math.abs(nx + 0.56 + (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
+      const inRE = ny < -0.55 && ny > -1.42 && Math.abs(nx - 0.56 - (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
       const nxs = nx / (1 + 0.12 * Math.max(0, ny));
       const d2 = nxs * nxs + ny * ny;
 
@@ -640,12 +626,10 @@ function loop(now) {
           df = Math.max(0.05, df * (1 - msk * 0.78));
         } else if (it.t === 'calico') {
           if ((nx + 0.35) ** 2 + (ny + 0.35) ** 2 < 0.28) df *= 0.22;
-          else if ((nx - 0.4) ** 2 + (ny - 0.1) ** 2 < 0.25)
-            df = Math.min(0.95, df * 1.25);
+          else if ((nx - 0.4) ** 2 + (ny - 0.1) ** 2 < 0.25) df = Math.min(0.95, df * 1.25);
         }
         at = 8 + Math.min(7, Math.floor(df * 8));
-        if ((inLE || inRE) && Math.abs(nx) > 0.48 &&
-            Math.abs(nx) < 0.64 && ny > -1.18 && ny < -0.75) at = 5;
+        if ((inLE || inRE) && Math.abs(nx) > 0.48 && Math.abs(nx) < 0.64 && ny > -1.18 && ny < -0.75) at = 5;
         if (Math.random() < 0.04) grid[py][px] = rndCh();
         cd = grid[py][px];
       }
@@ -657,14 +641,12 @@ function loop(now) {
 
       if (dEL <= 1.0 || dER <= 1.0) {
         at = it.eye; cd = blink ? '-' : '@';
-        if (!blink && (Math.abs(nx + 0.38 - lookX) < 0.06 ||
-                       Math.abs(nx - 0.38 - lookX) < 0.06)) cd = '|';
+        if (!blink && (Math.abs(nx + 0.38 - lookX) < 0.06 || Math.abs(nx - 0.38 - lookX) < 0.06)) cd = '|';
       } else if (((nx - lookX) / 0.13) ** 2 + ((ny - 0.16) / 0.11) ** 2 <= 1) {
         at = 5; cd = 'v';
       } else if (Math.abs(ny - 0.26) < 0.05 && Math.abs(nx) < 0.22) {
         at = 7; cd = 'w';
-      } else if (Math.abs(nx) > 0.65 && Math.abs(nx) < 1.38 &&
-                (Math.abs(ny - 0.14) < 0.045 || Math.abs(ny - 0.28) < 0.045)) {
+      } else if (Math.abs(nx) > 0.65 && Math.abs(nx) < 1.38 && (Math.abs(ny - 0.14) < 0.045 || Math.abs(ny - 0.28) < 0.045)) {
         at = 7; cd = '-';
       }
       if (at) {
@@ -709,8 +691,7 @@ function loop(now) {
   hud1X = 1; hud1Y += (t1Y - hud1Y) * (1 - Math.pow(0.84, dt));
 
   const base2X = stacked ? 1 : W - hw - 1, base2Y = stacked ? 5 : 1;
-  const touch2 = !mo && x + rx * 1.4 > base2X - 1 &&
-                 x - rx * 1.4 < base2X + hw + 1 && y - ry * 1.5 < base2Y + 5;
+  const touch2 = !mo && x + rx * 1.4 > base2X - 1 && x - rx * 1.4 < base2X + hw + 1 && y - ry * 1.5 < base2Y + 5;
   const t2Y = touch2 ? (stacked ? -8.5 : -4.5) : base2Y;
   hud2X = base2X; hud2Y += (t2Y - hud2Y) * (1 - Math.pow(0.84, dt));
 
