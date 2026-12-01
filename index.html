@@ -165,6 +165,7 @@ let score = 0, best = loadNum('hc_best', 0), bank = loadNum('hc_bank', 0);
 let combo = 1, ct = 0, tx = 50, ty = 15, parts = [], pops = [], wave = null, tick = 0;
 let catCursor = 0, locCursor = 0, hoverBtn = '';
 let hud1X = 1, hud1Y = 1, hud2X = 35, hud2Y = 1, fbY = 1;
+let hud1V = 0, hud2V = 0, fbV = 0, topZoneT = 0;
 function toggleFullScreen() {
   try { window.scrollTo(0, 1); } catch (e) {}
   const el = document.documentElement;
@@ -217,6 +218,7 @@ function initGrid() {
   hud2X = W < 102 ? 1 : W - 44;
   hud2Y = W < 102 ? 5 : 1;
   fbY = 1;
+  hud1V = 0; hud2V = 0; fbV = 0;
 }
 
 initGrid();
@@ -312,7 +314,7 @@ function getMenuRect() {
 }
 
 fsBtn.addEventListener('click', () => {
-  if (mo || fbY < 0.2) return;
+  if (mo || fbY < 0.3) return;
   toggleFullScreen();
   sfx('ui');
 });
@@ -321,7 +323,7 @@ function hitTestUI(gx, gy) {
   if (!mo) {
     const hw = getHudWidth();
     const base2Y = W < 102 ? 5 : 1;
-    if (hud2Y > base2Y - 1.5 && gx >= hud2X && gx <= hud2X + hw && gy >= hud2Y && gy <= hud2Y + 4) return 'toggle';
+    if (hud2Y > base2Y - 1.2 && gx >= hud2X && gx <= hud2X + hw && gy >= hud2Y && gy <= hud2Y + 4) return 'toggle';
     return '';
   }
   const m = getMenuRect();
@@ -439,32 +441,27 @@ function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
   let bw = Math.max(wForce, title.length + 6);
   for (let i = 0; i < lines.length; i++)
     if (lines[i].length + 4 > bw) bw = lines[i].length + 4;
-  const baseI = Math.floor(by), subY = (by - baseI) * CH;
-  if (bx < 0 || bx + bw > W || baseI >= H) return;
+  if (bx < 0 || bx + bw > W || by + lines.length + 2 <= -0.5 || by >= H) return;
   const pad = '-'.repeat(Math.max(0, bw - title.length - 5));
   const top = (`+- ${title} ` + pad + '+').slice(0, bw);
   const bot = ('+' + '-'.repeat(bw - 2) + '+').slice(0, bw);
-  if (baseI >= 0 && baseI < H) {
-    for (let i = 0; i < bw; i++) {
-      const idx = baseI * W + bx + i;
-      cBuf[idx] = top[i]; aBuf[idx] = 6;
-      if (oyBuf) oyBuf[idx] = subY;
-    }
-  }
+  const allRows = [top];
   for (let ri = 0; ri < lines.length; ri++) {
-    const py = baseI + 1 + ri; if (py < 0 || py >= H) continue;
-    const row = ('| ' + lines[ri].padEnd(bw - 4, ' ') + ' |').slice(0, bw);
+    allRows.push(('| ' + lines[ri].padEnd(bw - 4, ' ') + ' |').slice(0, bw));
+  }
+  allRows.push(bot);
+
+  for (let rIdx = 0; rIdx < allRows.length; rIdx++) {
+    const exactY = by + rIdx;
+    const py = Math.max(0, Math.floor(exactY));
+    if (exactY <= -1 || py >= H) continue;
+    const subY = (exactY - py) * CH;
+    const rowStr = allRows[rIdx];
+    const isBorder = rIdx === 0 || rIdx === allRows.length - 1;
     for (let i = 0; i < bw; i++) {
       const idx = py * W + bx + i;
-      cBuf[idx] = row[i]; aBuf[idx] = row[i] === '|' ? 6 : 7;
-      if (oyBuf) oyBuf[idx] = subY;
-    }
-  }
-  const pyBot = baseI + 1 + lines.length;
-  if (pyBot >= 0 && pyBot < H) {
-    for (let i = 0; i < bw; i++) {
-      const idx = pyBot * W + bx + i;
-      cBuf[idx] = bot[i]; aBuf[idx] = 6;
+      cBuf[idx] = rowStr[i];
+      aBuf[idx] = (isBorder || rowStr[i] === '|') ? 6 : 7;
       if (oyBuf) oyBuf[idx] = subY;
     }
   }
@@ -604,10 +601,11 @@ function loop(now) {
     if (wave.r > 12) wave = null;
   }
 
-  const cSubX = (x - Math.round(x)) * CW;
-  const cSubY = (y - Math.round(y)) * CH;
+  const baseCX = Math.floor(x), baseCY = Math.floor(y);
+  const cSubX = (x - baseCX) * CW;
+  const cSubY = (y - baseCY) * CH;
   const dir = vx >= 0 ? 1 : -1;
-  const tailBX = x - dir * rx * 0.85, tailBY = y + ry * 0.35;
+  const tailBX = baseCX - dir * rx * 0.85, tailBY = baseCY + ry * 0.35;
   for (let s = 0; s <= 12; s++) {
     const t = s / 12;
     const txP = Math.round(tailBX - dir * t * rx * 0.75 + Math.sin(tick * 0.14 + t * 3.5) * 1.4);
@@ -619,16 +617,16 @@ function loop(now) {
     }
   }
 
-  const x0 = Math.max(0, Math.round(x - rx * 1.5));
-  const x1 = Math.min(W - 1, Math.round(x + rx * 1.5));
-  const y0 = Math.max(0, Math.round(y - ry * 1.5));
-  const y1 = Math.min(GY - 1, Math.round(y + ry * 1.15));
+  const x0 = Math.max(0, Math.floor(baseCX - rx * 1.5));
+  const x1 = Math.min(W - 1, Math.ceil(baseCX + rx * 1.5));
+  const y0 = Math.max(0, Math.floor(baseCY - ry * 1.5));
+  const y1 = Math.min(GY - 1, Math.ceil(baseCY + ry * 1.15));
   const irx = 1 / rx, iry = 1 / ry, blink = (tick % 140) > 134;
 
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
-      const nx = (px - Math.round(x)) * irx;
-      const ny = (py - Math.round(y)) * iry;
+      const nx = (px - baseCX) * irx;
+      const ny = (py - baseCY) * iry;
       let at = 0, cd = grid[py][px];
       const inLE = ny < -0.55 && ny > -1.42 && Math.abs(nx + 0.56 + (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
       const inRE = ny < -0.55 && ny > -1.42 && Math.abs(nx - 0.56 - (ny + 0.6) * 0.18) < (ny + 1.42) * 0.44;
@@ -725,14 +723,30 @@ function loop(now) {
   }
 
   const hw = getHudWidth(), stacked = W < 102;
-  const touch1 = !mo && x - rx * 1.4 < hw + 2 && y - ry * 1.5 < 6;
-  const t1Y = touch1 ? -4.5 : 1;
-  hud1X = 1; hud1Y += (t1Y - hud1Y) * (1 - Math.pow(0.84, dt));
-
+  const fb = getFsBtnRect();
   const base2X = stacked ? 1 : W - hw - 1, base2Y = stacked ? 5 : 1;
-  const touch2 = !mo && x + rx * 1.4 > base2X - 1 && x - rx * 1.4 < base2X + hw + 1 && y - ry * 1.5 < base2Y + 5;
-  const t2Y = touch2 ? (stacked ? -8.5 : -4.5) : base2Y;
-  hud2X = base2X; hud2Y += (t2Y - hud2Y) * (1 - Math.pow(0.84, dt));
+  const inTopZone = !mo && (y - ry * 1.5 < (stacked ? 9.5 : 5.5));
+  if (inTopZone) topZoneT = Math.min(24, topZoneT + dt);
+  else topZoneT = Math.max(0, topZoneT - dt * 1.5);
+
+  const leftNear = x < W * 0.5;
+  const d1 = leftNear ? 0 : 7;
+  const d2 = leftNear ? 7 : 0;
+  const dFb = 3.5;
+
+  const hide1 = inTopZone && topZoneT >= d1;
+  const hide2 = inTopZone && topZoneT >= d2;
+  const hideFb = inTopZone && topZoneT >= dFb;
+
+  const t1Y = hide1 ? -4.8 : 1;
+  const t2Y = hide2 ? (stacked ? -8.8 : -4.8) : base2Y;
+  const tFbY = hideFb ? -4.8 : fb.y;
+
+  const kSp = 0.055 * dt, kDmp = Math.pow(0.76, dt);
+  hud1V = (hud1V + (t1Y - hud1Y) * kSp) * kDmp; hud1Y += hud1V;
+  hud2V = (hud2V + (t2Y - hud2Y) * kSp) * kDmp; hud2Y += hud2V;
+  fbV = (fbV + (tFbY - fbY) * kSp) * kDmp; fbY += fbV;
+  hud1X = 1; hud2X = base2X;
 
   const filled = combo > 1 ? Math.floor((ct / 2.4) * 10) : 0;
   const cb = '#'.repeat(filled) + '-'.repeat(10 - filled);
@@ -746,18 +760,13 @@ function loop(now) {
     '[WASD/Drag] Move  [Tab] Config'
   ], 'SYS.STATUS', hw, oyBuf);
 
-  const fb = getFsBtnRect();
-  const touchFb = !mo && x + rx * 1.4 > fb.x - 1 && x - rx * 1.4 < fb.x + fb.w + 1 && y - ry * 1.5 < 6;
-  const targetFbY = touchFb ? -4.5 : fb.y;
-  fbY += (targetFbY - fbY) * (1 - Math.pow(0.84, dt));
-
   if (!mo && isMob) {
     drawBox(cBuf, aBuf, fb.x, fbY, [' FULLSCR ', '  MODE   '], 'VIEW', fb.w, oyBuf);
     fsBtn.style.left = `${Math.round(fb.x * CW)}px`;
     fsBtn.style.top = `${Math.max(0, Math.round(fbY * CH))}px`;
     fsBtn.style.width = `${Math.round(fb.w * CW)}px`;
     fsBtn.style.height = `${Math.round(fb.h * CH)}px`;
-    fsBtn.style.display = (touchFb || fbY < 0.2) ? 'none' : 'block';
+    fsBtn.style.display = (hideFb || fbY < 0.3) ? 'none' : 'block';
   } else {
     fsBtn.style.display = 'none';
   }
