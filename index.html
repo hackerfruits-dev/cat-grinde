@@ -99,19 +99,25 @@ const mp = (r0, dr, g0, dg, b0, db, sp) =>
     return `rgb(${r},${g},${b})`;
   });
 const PALS = {
-  ginger:  mp(150, 105, 55, 85, 10, 20, 90),
-  void:    mp(30, 60, 32, 65, 42, 80, 110),
-  siamese: mp(145, 95, 125, 95, 95, 85, 80),
-  calico:  mp(135, 115, 110, 130, 95, 145, 90),
-  cyber:   mp(10, 30, 110, 145, 45, 95, 130)
+  ginger:   mp(150, 105, 55, 85, 10, 20, 90),
+  void:     mp(30, 60, 32, 65, 42, 80, 110),
+  siamese:  mp(145, 95, 125, 95, 95, 85, 80),
+  calico:   mp(135, 115, 110, 130, 95, 145, 90),
+  cyber:    mp(10, 30, 110, 145, 45, 95, 130),
+  lusia:    mp(18, 42, 18, 44, 24, 55, 95),
+  ponchik:  mp(165, 90, 65, 95, 15, 40, 100),
+  bulochka: mp(35, 195, 25, 180, 20, 175, 85)
 };
 
 const FRUITS = [
-  { n: 'GINGER',  t: 'ginger',  b: 0.74, s: 0.09, sc: 1.00, eye: 6, cost: 0 },
-  { n: 'VOID',    t: 'void',    b: 0.58, s: 0.06, sc: 1.18, eye: 4, cost: 500 },
-  { n: 'SIAMESE', t: 'siamese', b: 0.84, s: 0.10, sc: 0.94, eye: 6, cost: 1500 },
-  { n: 'CALICO',  t: 'calico',  b: 0.80, s: 0.09, sc: 0.90, eye: 4, cost: 3500 },
-  { n: 'CYBER',   t: 'cyber',   b: 0.66, s: 0.12, sc: 1.05, eye: 7, cost: 7500 }
+  { n: 'GINGER',   t: 'ginger',   b: 0.74, s: 0.09, sc: 1.00, eye: 6, cost: 0 },
+  { n: 'VOID',     t: 'void',     b: 0.58, s: 0.06, sc: 1.18, eye: 4, cost: 500 },
+  { n: 'SIAMESE',  t: 'siamese',  b: 0.84, s: 0.10, sc: 0.94, eye: 6, cost: 1500 },
+  { n: 'CALICO',   t: 'calico',   b: 0.80, s: 0.09, sc: 0.90, eye: 4, cost: 3500 },
+  { n: 'CYBER',    t: 'cyber',    b: 0.66, s: 0.12, sc: 1.05, eye: 7, cost: 7500 },
+  { n: 'LUSIA',    t: 'lusia',    b: 0.78, s: 0.08, sc: 1.04, eye: 4, cost: 10000 },
+  { n: 'PONCHIK',  t: 'ponchik',  b: 0.72, s: 0.11, sc: 1.12, eye: 6, cost: 10000 },
+  { n: 'BULOCHKA', t: 'bulochka', b: 0.82, s: 0.10, sc: 0.96, eye: 4, cost: 10000 }
 ];
 
 const LOCS = [
@@ -146,19 +152,19 @@ function saveData() {
   } catch (e) {}
 }
 
-let unCats = [true, false, false, false, false];
+let unCats = [true, false, false, false, false, false, false, false];
 let unLocs = [true, false, false, false];
 try {
   const sc = JSON.parse(localStorage.getItem('hc_cats'));
-  if (Array.isArray(sc)) unCats = sc;
+  if (Array.isArray(sc)) for (let i = 0; i < Math.min(sc.length, 8); i++) unCats[i] = Boolean(sc[i]);
   const sl = JSON.parse(localStorage.getItem('hc_locs'));
-  if (Array.isArray(sl)) unLocs = sl;
+  if (Array.isArray(sl)) for (let i = 0; i < Math.min(sl.length, 4); i++) unLocs[i] = Boolean(sl[i]);
 } catch (e) {}
 
 let score = 0, best = loadNum('hc_best', 0), bank = loadNum('hc_bank', 0);
 let combo = 1, ct = 0, tx = 50, ty = 15, parts = [], pops = [], wave = null, tick = 0;
 let catCursor = 0, locCursor = 0, hoverBtn = '';
-let hud1X = 1, hud1Y = 1, hud2X = 35, hud2Y = 1;
+let hud1X = 1, hud1Y = 1, hud2X = 35, hud2Y = 1, sbY = 25, fbY = 25;
 function toggleFullScreen() {
   try { window.scrollTo(0, 1); } catch (e) {}
   const el = document.documentElement;
@@ -209,6 +215,7 @@ function initGrid() {
   hud1X = 1; hud1Y = 1;
   hud2X = W < 88 ? 1 : W - 44;
   hud2Y = W < 88 ? 5 : 1;
+  sbY = GY - 3; fbY = GY - 3;
 }
 
 initGrid();
@@ -226,7 +233,8 @@ if (window.visualViewport) {
 }
 
 function setF(n) {
-  catCursor = (n + 5) % 5;
+  const len = FRUITS.length;
+  catCursor = (n + len) % len;
   if (unCats[catCursor]) {
     fi = catCursor;
     r = br * FRUITS[fi].sc;
@@ -236,7 +244,8 @@ function setF(n) {
 }
 
 function setL(n) {
-  locCursor = (n + 4) % 4;
+  const len = LOCS.length;
+  locCursor = (n + len) % len;
   if (unLocs[locCursor]) {
     li = locCursor;
     for (let py = 0; py < H; py++)
@@ -290,8 +299,8 @@ function getGridPos(clientX, clientY) {
   return { gx: (clientX - rect.left) / CW, gy: (clientY - rect.top) / CH };
 }
 function getHudWidth() { return Math.min(W - 2, 42); }
-function getShopBtnRect() { return { x: W - 19, y: GY - 4, w: 18, h: 3 }; }
-function getFsBtnRect() { return { x: 1, y: GY - 4, w: 13, h: 3 }; }
+function getShopBtnRect() { return { x: W - 20, y: GY - 3, w: 19, h: 3 }; }
+function getFsBtnRect() { return { x: 1, y: GY - 3, w: 13, h: 3 }; }
 function getMenuRect() {
   const mw = Math.min(W - 2, 42), mh = 11;
   return { x: Math.floor((W - mw) / 2), y: Math.floor((H - mh) / 2), w: mw, h: mh };
@@ -365,11 +374,12 @@ window.addEventListener('keydown', e => {
     if (dl) adjustOption(ms, dl);
   } else {
     if (e.code === 'KeyF') {
-      let nxt = (fi + 1) % 5;
-      while (!unCats[nxt]) nxt = (nxt + 1) % 5;
+      const len = FRUITS.length;
+      let nxt = (fi + 1) % len;
+      while (!unCats[nxt]) nxt = (nxt + 1) % len;
       setF(nxt);
     }
-    if (e.code.startsWith('Digit') && e.key >= '1' && e.key <= '5') {
+    if (e.code.startsWith('Digit') && e.key >= '1' && e.key <= '8') {
       const idx = Number(e.key) - 1;
       if (unCats[idx]) setF(idx);
     }
@@ -421,16 +431,15 @@ cvs.addEventListener('touchend', e => {
 cvs.addEventListener('touchcancel', () => { touchId = null; touchPt = null; });
 
 function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
-  fsBtn.style.display = (isMob && !mo) ? 'block' : 'none';
   let bw = Math.max(wForce, title.length + 6);
   for (let i = 0; i < lines.length; i++)
     if (lines[i].length + 4 > bw) bw = lines[i].length + 4;
   const baseI = Math.floor(by), subY = (by - baseI) * CH;
-  if (bx < 0 || bx + bw > W || baseI + lines.length + 2 >= GY) return;
+  if (bx < 0 || bx + bw > W || baseI >= H) return;
   const pad = '-'.repeat(Math.max(0, bw - title.length - 5));
   const top = (`+- ${title} ` + pad + '+').slice(0, bw);
   const bot = ('+' + '-'.repeat(bw - 2) + '+').slice(0, bw);
-  if (baseI >= 0) {
+  if (baseI >= 0 && baseI < H) {
     for (let i = 0; i < bw; i++) {
       const idx = baseI * W + bx + i;
       cBuf[idx] = top[i]; aBuf[idx] = 6;
@@ -438,7 +447,7 @@ function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
     }
   }
   for (let ri = 0; ri < lines.length; ri++) {
-    const py = baseI + 1 + ri; if (py < 0) continue;
+    const py = baseI + 1 + ri; if (py < 0 || py >= H) continue;
     const row = ('| ' + lines[ri].padEnd(bw - 4, ' ') + ' |').slice(0, bw);
     for (let i = 0; i < bw; i++) {
       const idx = py * W + bx + i;
@@ -447,7 +456,7 @@ function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
     }
   }
   const pyBot = baseI + 1 + lines.length;
-  if (pyBot >= 0) {
+  if (pyBot >= 0 && pyBot < H) {
     for (let i = 0; i < bw; i++) {
       const idx = pyBot * W + bx + i;
       cBuf[idx] = bot[i]; aBuf[idx] = 6;
@@ -627,8 +636,16 @@ function loop(now) {
         } else if (it.t === 'calico') {
           if ((nx + 0.35) ** 2 + (ny + 0.35) ** 2 < 0.28) df *= 0.22;
           else if ((nx - 0.4) ** 2 + (ny - 0.1) ** 2 < 0.25) df = Math.min(0.95, df * 1.25);
+        } else if (it.t === 'ponchik') {
+          if (ny > 0.44 && Math.abs(nx) < 0.52 && ((nx / 0.52) ** 2 + ((ny - 0.68) / 0.34) ** 2 <= 1.0)) {
+            at = 16;
+          }
+        } else if (it.t === 'bulochka') {
+          if ((nx + 0.42) ** 2 + (ny + 0.32) ** 2 < 0.32) df = 0.06;
+          else if ((nx - 0.44) ** 2 + (ny + 0.15) ** 2 < 0.26) df = 0.52;
+          else if (ny > 0.35 && Math.abs(nx) < 0.58) df = 0.96;
         }
-        at = 8 + Math.min(7, Math.floor(df * 8));
+        if (!at) at = 8 + Math.min(7, Math.floor(df * 8));
         if ((inLE || inRE) && Math.abs(nx) > 0.48 && Math.abs(nx) < 0.64 && ny > -1.18 && ny < -0.75) at = 5;
         if (Math.random() < 0.04) grid[py][px] = rndCh();
         cd = grid[py][px];
@@ -703,25 +720,33 @@ function loop(now) {
   ], 'NET.SCORE', hw, oyBuf);
 
   drawBox(cBuf, aBuf, Math.round(hud2X), hud2Y, [
-    `CAT:${it.n.padEnd(7, ' ')} | LOC:${lc.n.padEnd(9, ' ')} | ${String(fps).padStart(2, ' ')}FPS`,
+    `CAT:${it.n.padEnd(8, ' ')} | LOC:${lc.n.padEnd(9, ' ')} | ${String(fps).padStart(2, ' ')}FPS`,
     '[WASD/Drag] Move  [Tab] Config'
   ], 'SYS.STATUS', hw, oyBuf);
 
+  const sb = getShopBtnRect(), fb = getFsBtnRect();
+  const touchSb = !mo && x + rx * 1.4 > sb.x - 1 && x - rx * 1.4 < sb.x + sb.w + 1 && y + ry * 1.3 > sb.y - 1;
+  const targetSbY = touchSb ? H + 0.5 : sb.y;
+  sbY += (targetSbY - sbY) * (1 - Math.pow(0.84, dt));
+
+  const touchFb = !mo && x - rx * 1.4 < fb.x + fb.w + 1 && y + ry * 1.3 > fb.y - 1;
+  const targetFbY = touchFb ? H + 0.5 : fb.y;
+  fbY += (targetFbY - fbY) * (1 - Math.pow(0.84, dt));
+
   if (!mo) {
-    const sb = getShopBtnRect();
-    drawBox(cBuf, aBuf, sb.x, sb.y, ['  SHOP / CONFIG  '], 'MENU', sb.w);
+    drawBox(cBuf, aBuf, sb.x, sbY, [' SHOP / CONFIG '], 'MENU', sb.w, oyBuf);
     if (isMob) {
-      const fb = getFsBtnRect();
-      drawBox(cBuf, aBuf, fb.x, fb.y, [' FULLSCR '], 'VIEW', fb.w);
+      drawBox(cBuf, aBuf, fb.x, fbY, [' FULLSCR '], 'VIEW', fb.w, oyBuf);
     }
   }
+  fsBtn.style.display = (isMob && !mo && !touchFb) ? 'block' : 'none';
 
   ctx.fillStyle = lc.bg;
   ctx.fillRect(0, 0, cvs.width, cvs.height);
   ctx.font = `bold ${Math.max(8, CH - 1)}px Consolas, "Courier New", monospace`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const baseLoc = [lc.bg, lc.c1, lc.c2, lc.c3, '#ffd728', '#ff8da1', lc.ui, '#fffa96'];
-  const fullPal = baseLoc.concat(PALS[it.t]);
+  const fullPal = baseLoc.concat(PALS[it.t]).concat(['#f4f7fa']);
 
   let lastCol = '';
   for (let py = 0; py < H; py++) {
