@@ -9,14 +9,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>HACKER CATS</title>
 <style>
-  html, body {
+  * {
     margin: 0; padding: 0;
-    width: 100%; height: 100dvh;
     overflow: hidden; background: #000;
-    overscroll-behavior: none; touch-action: none;
+    touch-action: none;
     -webkit-user-select: none; user-select: none;
   }
-  canvas { display: block; width: 100%; height: 100%; }
+  canvas { display: block; }
 </style>
 </head>
 <body>
@@ -27,11 +26,13 @@ const ctx = cvs.getContext('2d', { alpha: false });
 let actx = null;
 function sfx(type, val = 0) {
   try {
-    if (!actx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      actx = new AC();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!actx) actx = new AC();
+    if (actx.state === 'suspended') {
+      actx.resume().catch(() => {});
+      return;
     }
-    if (actx.state === 'suspended') actx.resume();
     const t = actx.currentTime;
     const o = actx.createOscillator();
     const g = actx.createGain();
@@ -166,18 +167,18 @@ function initGrid() {
   const vw = window.innerWidth, vh = window.innerHeight;
   if (vw < 50 || vh < 50) return;
   cvs.width = vw; cvs.height = vh;
-  isMob = vw < 760 || ('ontouchstart' in window && vw < 1024);
+  isMob = vw < 820 || ('ontouchstart' in window && vw < 1024);
   if (isMob) {
-    const cols = vw < 520 ? 64 : 78;
-    CW = Math.max(4.5, vw / cols);
-    CH = Math.max(8, Math.round(CW * 1.75));
+    const cols = vw < vh ? 58 : 80;
+    CW = Math.max(6, Math.floor(vw / cols));
+    CH = Math.max(11, Math.round(CW * 1.75));
   } else {
     CW = 9; CH = 16;
   }
-  W = Math.max(56, Math.floor(vw / CW));
-  H = Math.max(26, Math.floor(vh / CH));
+  W = Math.max(48, Math.floor(vw / CW));
+  H = Math.max(24, Math.floor(vh / CH));
   GY = H - 1;
-  br = isMob ? Math.max(3.2, Math.min(4.2, Math.min(W, H) * 0.105))
+  br = isMob ? Math.max(3.6, Math.min(4.6, Math.min(W, H) * 0.11))
              : Math.max(4.5, H * 0.14);
   r = br * FRUITS[fi].sc;
   drops = Array.from({ length: W }, () => Math.floor(Math.random() * -H));
@@ -199,7 +200,7 @@ x = W / 2; y = r + 6;
 let resizeTimer = null;
 function scheduleResize() {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(initGrid, 80);
+  resizeTimer = setTimeout(initGrid, 100);
 }
 window.addEventListener('resize', scheduleResize);
 window.addEventListener('orientationchange', scheduleResize);
@@ -358,37 +359,45 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-let touchTarget = null, touchId = null;
+let touchPt = null, touchId = null;
 cvs.addEventListener('touchstart', e => {
   e.preventDefault();
   const t = e.changedTouches.item(0);
+  if (!t) return;
   const { gx, gy } = getGridPos(t.clientX, t.clientY);
   if (handleUIClick(gx, gy)) return;
-  if (touchId === null) {
-    touchId = t.identifier;
-    touchTarget = { x: gx, y: gy };
-    sfx('ui');
-  }
+  touchId = t.identifier;
+  touchPt = { x: gx, y: gy };
+  sfx('ui');
 }, { passive: false });
+
 cvs.addEventListener('touchmove', e => {
   e.preventDefault();
-  if (mo || touchId === null) return;
+  if (mo || touchId === null || !touchPt) return;
   for (let i = 0; i < e.changedTouches.length; i++) {
     const t = e.changedTouches.item(i);
     if (t.identifier === touchId) {
-      touchTarget = getGridPos(t.clientX, t.clientY);
+      const { gx, gy } = getGridPos(t.clientX, t.clientY);
+      vx = Math.max(-4.2, Math.min(4.2, vx + (gx - touchPt.x) * 0.17));
+      vy = Math.max(-4.5, Math.min(5.0, vy + (gy - touchPt.y) * 0.19));
+      if (gy < touchPt.y - 0.15) {
+        sv += 0.014;
+        burst(x, y + r * sq, 1, 6);
+      }
+      touchPt = { x: gx, y: gy };
       break;
     }
   }
 }, { passive: false });
+
 cvs.addEventListener('touchend', e => {
   for (let i = 0; i < e.changedTouches.length; i++) {
     if (e.changedTouches.item(i).identifier === touchId) {
-      touchId = null; touchTarget = null; break;
+      touchId = null; touchPt = null; break;
     }
   }
 });
-cvs.addEventListener('touchcancel', () => { touchId = null; touchTarget = null; });
+cvs.addEventListener('touchcancel', () => { touchId = null; touchPt = null; });
 
 function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
   let bw = Math.max(wForce, title.length + 6);
@@ -439,16 +448,11 @@ function loop(now) {
     if (keys['KeyS'] || keys['ArrowDown']) { vy += 0.36 * dt; sv -= 0.012 * dt; }
     if (keys['KeyA'] || keys['ArrowLeft']) { vx -= 0.25 * dt; sv -= 0.010 * dt; }
     if (keys['KeyD'] || keys['ArrowRight']) { vx += 0.25 * dt; sv -= 0.010 * dt; }
-    if (touchTarget) {
-      const dxM = touchTarget.x - x, dyM = (touchTarget.y - 2.0) - y;
-      vx += dxM * 0.065 * dt; vy += dyM * 0.075 * dt;
-      vx *= Math.pow(0.84, dt); vy *= Math.pow(0.84, dt);
-      if (dyM < -2 && tick % 4 === 0) { sv += 0.012 * dt; burst(x, y + ry, 1, 6); }
-    }
+
     vx = Math.max(-4.2, Math.min(4.2, vx));
     vy = Math.max(-4.5, Math.min(5.0, vy));
     if (combo > 1 && (ct -= (1 / 60) * dt) <= 0) combo = 1;
-    vy += gr.v * lc.gm * (touchTarget ? 0.15 : 1.0) * dt;
+    vy += gr.v * lc.gm * dt;
     y += vy * dt; x += vx * dt; vx *= 0.992;
     sv = (sv + (1.0 - sq) * 0.28) * 0.78;
     sq = Math.max(0.42, Math.min(1.65, sq + sv));
