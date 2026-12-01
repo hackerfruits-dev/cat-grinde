@@ -729,15 +729,15 @@ function loop(now) {
   const fb = getFsBtnRect();
   const base2X = stacked ? 1 : W - hw - 1, base2Y = stacked ? 5 : 1;
   const lookAheadY = y + Math.min(0, vy * 8.5);
-  const inTopZone = !mo && (lookAheadY - ry * 1.5 < (stacked ? 14.0 : 10.0));
+  const inTopZone = !mo && (lookAheadY - ry * 1.5 < (stacked ? 13.5 : 9.5));
   if (inTopZone) topZoneT = Math.min(36, topZoneT + dt);
-  else topZoneT = Math.max(0, topZoneT - dt * 0.75);
+  else topZoneT = Math.max(0, topZoneT - dt * 1.1);
 
   let hide1 = false, hide2 = false, hideFb = false;
   if (stacked) {
     hide2 = inTopZone && topZoneT >= 0;
-    hide1 = inTopZone && topZoneT >= 8.0;
-    hideFb = inTopZone && topZoneT >= 8.0;
+    hide1 = inTopZone && topZoneT >= 4.5;
+    hideFb = inTopZone && topZoneT >= 2.2;
   } else {
     const nearLeft = x - rx * 1.4 < hw + 5;
     const nearRight = x + rx * 1.4 > base2X - 4;
@@ -750,7 +750,7 @@ function loop(now) {
   const t2Y = hide2 ? (stacked ? -8.5 : -4.5) : base2Y;
   const tFbY = hideFb ? -4.5 : fb.y;
 
-  const sm = 1 - Math.pow(isMob ? 0.90 : 0.87, dt);
+  const sm = 1 - Math.pow(isMob ? 0.78 : 0.87, dt);
   hud1Y += (t1Y - hud1Y) * sm;
   hud2Y += (t2Y - hud2Y) * sm;
   fbY += (tFbY - fbY) * sm;
