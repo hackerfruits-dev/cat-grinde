@@ -7,15 +7,21 @@
  maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HACKER CATS</title>
 <style>
-  * {
+  html, body {
+    position: fixed; inset: 0;
     margin: 0; padding: 0;
+    width: 100%; height: 100dvh;
     overflow: hidden; background: #000;
-    touch-action: none;
+    overscroll-behavior: none; touch-action: none;
     -webkit-user-select: none; user-select: none;
   }
-  canvas { display: block; }
+  canvas {
+    display: block;
+    width: 100%; height: 100%;
+  }
 </style>
 </head>
 <body>
@@ -29,44 +35,54 @@ function sfx(type, val = 0) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!actx) actx = new AC();
-    if (actx.state === 'suspended') {
-      actx.resume().catch(() => {});
-      return;
-    }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+
     const t = actx.currentTime;
     const o = actx.createOscillator();
     const g = actx.createGain();
     o.connect(g); g.connect(actx.destination);
 
     if (type === 'coin') {
-      o.type = 'square';
-      o.frequency.setValueAtTime(650 + val * 55, t);
-      o.frequency.setValueAtTime(980 + val * 75, t + 0.045);
-      g.gain.setValueAtTime(0.08, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      o.start(t); o.stop(t + 0.11);
-    } else if (type === 'hit') {
+      const base = 360 + Math.min(10, val) * 24;
       o.type = 'triangle';
-      o.frequency.setValueAtTime(150, t);
-      o.frequency.exponentialRampToValueAtTime(90, t + 0.08);
-      g.gain.setValueAtTime(0.14, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-      o.start(t); o.stop(t + 0.08);
+      o.frequency.setValueAtTime(base * 0.75, t);
+      o.frequency.exponentialRampToValueAtTime(base * 1.45, t + 0.07);
+      o.frequency.exponentialRampToValueAtTime(base * 1.05, t + 0.19);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+      o.start(t); o.stop(t + 0.21);
+
+      const o2 = actx.createOscillator();
+      const g2 = actx.createGain();
+      o2.connect(g2); g2.connect(actx.destination);
+      o2.type = 'square';
+      o2.frequency.setValueAtTime(920 + val * 45, t);
+      o2.frequency.setValueAtTime(1320 + val * 60, t + 0.035);
+      g2.gain.setValueAtTime(0.045, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o2.start(t); o2.stop(t + 0.08);
+    } else if (type === 'hit') {
+      o.type = 'sine';
+      o.frequency.setValueAtTime(135, t);
+      o.frequency.exponentialRampToValueAtTime(48, t + 0.09);
+      g.gain.setValueAtTime(0.13, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+      o.start(t); o.stop(t + 0.095);
     } else if (type === 'buy') {
-      o.type = 'square';
-      o.frequency.setValueAtTime(520, t);
-      o.frequency.setValueAtTime(780, t + 0.06);
-      o.frequency.setValueAtTime(1040, t + 0.12);
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      o.type = 'triangle';
+      notes.forEach((f, i) => o.frequency.setValueAtTime(f, t + i * 0.055));
       g.gain.setValueAtTime(0.09, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      o.start(t); o.stop(t + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.start(t); o.stop(t + 0.28);
     } else {
-      o.type = 'square';
-      o.frequency.setValueAtTime(620, t);
-      o.frequency.setValueAtTime(880, t + 0.03);
-      g.gain.setValueAtTime(0.06, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-      o.start(t); o.stop(t + 0.06);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(520, t);
+      o.frequency.exponentialRampToValueAtTime(740, t + 0.045);
+      g.gain.setValueAtTime(0.045, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      o.start(t); o.stop(t + 0.05);
     }
   } catch (e) {}
 }
@@ -148,6 +164,7 @@ let combo = 1, ct = 0, tx = 50, ty = 15, parts = [], pops = [], wave = null, tic
 let catCursor = 0, locCursor = 0, hoverBtn = '';
 let hud1X = 1, hud1Y = 1, hud2X = 35, hud2Y = 1;
 function toggleFullScreen() {
+  try { window.scrollTo(0, 1); } catch (e) {}
   const el = document.documentElement;
   if (!document.fullscreenElement && !document.webkitFullscreenElement) {
     const fn = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -164,10 +181,13 @@ function rndCh() {
 }
 
 function initGrid() {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vv = window.visualViewport;
+  const vw = Math.floor(vv ? vv.width : window.innerWidth);
+  const vh = Math.floor(vv ? vv.height : window.innerHeight);
   if (vw < 50 || vh < 50) return;
   cvs.width = vw; cvs.height = vh;
   isMob = vw < 820 || ('ontouchstart' in window && vw < 1024);
+
   if (isMob) {
     const cols = vw < vh ? 58 : 80;
     CW = Math.max(6, Math.floor(vw / cols));
@@ -175,12 +195,14 @@ function initGrid() {
   } else {
     CW = 9; CH = 16;
   }
+
   W = Math.max(48, Math.floor(vw / CW));
   H = Math.max(24, Math.floor(vh / CH));
   GY = H - 1;
   br = isMob ? Math.max(3.6, Math.min(4.6, Math.min(W, H) * 0.11))
              : Math.max(4.5, H * 0.14);
   r = br * FRUITS[fi].sc;
+
   drops = Array.from({ length: W }, () => Math.floor(Math.random() * -H));
   spds = Array.from({ length: W }, () => 0.35 + Math.random() * 0.45);
   grid = Array.from({ length: H }, () =>
@@ -205,6 +227,9 @@ function scheduleResize() {
 window.addEventListener('resize', scheduleResize);
 window.addEventListener('orientationchange', scheduleResize);
 document.addEventListener('fullscreenchange', scheduleResize);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', scheduleResize);
+}
 
 function setF(n) {
   catCursor = (n + 5) % 5;
@@ -362,6 +387,7 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 let touchPt = null, touchId = null;
 cvs.addEventListener('touchstart', e => {
   e.preventDefault();
+  try { window.scrollTo(0, 1); } catch (err) {}
   const t = e.changedTouches.item(0);
   if (!t) return;
   const { gx, gy } = getGridPos(t.clientX, t.clientY);
