@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <title>HACKER CATS</title>
-<style>*{margin:0;padding:0;overflow:hidden;background:#000;touch-action:none;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100vh}</style>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; background: #000; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
 </head><body><canvas id="c"></canvas><script>
 const cvs = document.getElementById('c'), ctx = cvs.getContext('2d', {alpha: false});
 let actx = null;
@@ -35,9 +38,9 @@ const PALS = {
 };
 const FRUITS = Array.of(
   {n:'GINGER',t:'ginger',b:0.74,s:0.09,sc:1.0,eye:6,cost:0},
-  {n:'VOID',t:'void',b:0.58,s:0.06,sc:1.28,eye:4,cost:500},
-  {n:'SIAMESE',t:'siamese',b:0.84,s:0.1,sc:0.92,eye:6,cost:1500},
-  {n:'CALICO',t:'calico',b:0.8,s:0.09,sc:0.88,eye:4,cost:3500},
+  {n:'VOID',t:'void',b:0.58,s:0.06,sc:1.22,eye:4,cost:500},
+  {n:'SIAMESE',t:'siamese',b:0.84,s:0.1,sc:0.94,eye:6,cost:1500},
+  {n:'CALICO',t:'calico',b:0.8,s:0.09,sc:0.90,eye:4,cost:3500},
   {n:'CYBER',t:'cyber',b:0.66,s:0.12,sc:1.05,eye:7,cost:7500}
 );
 const LOCS = Array.of(
@@ -67,7 +70,15 @@ try {
 } catch (e) {}
 let score = 0, best = loadNum('hc_best', 0), bank = loadNum('hc_bank', 0), combo = 1, ct = 0, tx = 50, ty = 15, parts = Array(0), pops = Array(0), wave = null, tick = 0;
 let catCursor = 0, locCursor = 0, hoverBtn = '';
-let hud1X = 2, hud1Y = 1, hud2X = 35, hud2Y = 1;
+let hud1X = 1, hud1Y = 1, hud2X = 35, hud2Y = 1;
+
+function goFullScreen() {
+  const el = document.documentElement;
+  const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (fn && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    fn.call(el).catch(() => {});
+  }
+}
 
 function rndCh() { const chs = LOCS[li].chars; return chs.charAt(Math.floor(Math.random() * chs.length)); }
 function initGrid() {
@@ -75,21 +86,27 @@ function initGrid() {
   cvs.width = vw; cvs.height = vh;
   const mob = vw < 760 || ('ontouchstart' in window && vw < 1024);
   if (mob) {
-    const targetCols = vw < 480 ? 48 : 64;
-    CW = Math.max(5, Math.floor(vw / targetCols));
-    CH = Math.round(CW * 1.75);
+    const cols = vw < 480 ? 44 : 60;
+    CW = Math.max(6, Math.floor(vw / cols));
+    CH = Math.round(CW * 1.72);
   } else {
     CW = 9; CH = 16;
   }
-  W = Math.max(44, Math.floor(vw / CW)); H = Math.max(22, Math.floor(vh / CH));
-  GY = H - 1; br = Math.max(4.0, Math.min(W, H) * (mob ? 0.12 : 0.14)); r = br * FRUITS[fi].sc;
+  W = Math.max(40, Math.floor(vw / CW)); H = Math.max(22, Math.floor(vh / CH));
+  GY = H - 1;
+  br = Math.max(3.6, Math.min(6.2, Math.sqrt(W * H) * 0.11));
+  r = br * FRUITS[fi].sc;
   drops = Array.from({length: W}, () => Math.floor(Math.random() * -H));
   spds = Array.from({length: W}, () => 0.35 + Math.random() * 0.45);
   grid = Array.from({length: H}, () => Array.from({length: W}, () => rndCh()));
-  tx = Math.min(W - 10, Math.max(10, tx)); ty = Math.min(GY - 5, Math.max(8, ty));
-  hud1X = 1; hud1Y = 1; hud2X = W < 88 ? 1 : W - 45; hud2Y = W < 88 ? 5 : 1;
+  tx = Math.min(W - 9, Math.max(9, tx)); ty = Math.min(GY - 5, Math.max(7, ty));
+  hud1X = 1; hud1Y = 1;
+  hud2X = W < 86 ? 1 : W - 44; hud2Y = W < 86 ? 5 : 1;
 }
-initGrid(); x = W / 2; y = r + 6; window.addEventListener('resize', initGrid);
+initGrid(); x = W / 2; y = r + 6;
+window.addEventListener('resize', initGrid);
+window.addEventListener('orientationchange', () => setTimeout(initGrid, 120));
+
 const keys = {};
 function setF(n) {
   catCursor = (n + 5) % 5;
@@ -129,29 +146,36 @@ function getGridPos(clientX, clientY) {
   return { gx: (clientX - rect.left) / CW, gy: (clientY - rect.top) / CH };
 }
 function getHudWidth() {
-  return Math.min(W - 2, 43);
+  return Math.min(W - 2, 42);
+}
+function getShopBtnRect() {
+  const bw = 18;
+  return { x: W - bw - 1, y: GY - 3, w: bw, h: 3 };
 }
 function getMenuRect() {
-  const mw = Math.min(W - 2, 44), mh = 10;
+  const mw = Math.min(W - 2, 42), mh = 11;
   return { x: Math.floor((W - mw) / 2), y: Math.floor((H - mh) / 2), w: mw, h: mh };
 }
 function hitTestUI(gx, gy) {
-  const hw = getHudWidth();
+  const sb = getShopBtnRect();
   if (!mo) {
+    if (gx >= sb.x - 1 && gx <= sb.x + sb.w && gy >= sb.y - 1 && gy <= sb.y + sb.h) return 'toggle';
+    const hw = getHudWidth();
     if (gx >= hud2X && gx <= hud2X + hw && gy >= Math.max(0, hud2Y) && gy <= hud2Y + 4) return 'toggle';
     return '';
   }
   const m = getMenuRect();
   if (gx < m.x || gx >= m.x + m.w || gy < m.y || gy >= m.y + m.h) return 'close';
   const row = Math.floor(gy - m.y);
-  if (row === 0 && gx >= m.x + m.w - 6) return 'close';
+  if (row === 0 && gx >= m.x + m.w - 7) return 'close';
   if (row >= 1 && row <= 5) {
     const optIdx = row - 1, relX = gx - m.x;
-    if (relX >= 13 && relX < 21) return `dec_${optIdx}`;
-    if (relX >= m.w - 8 && relX < m.w - 1) return `inc_${optIdx}`;
+    const midX = 12 + (m.w - 13) / 2;
+    if (relX >= 11 && relX < midX) return `dec_${optIdx}`;
+    if (relX >= midX && relX < m.w) return `inc_${optIdx}`;
     return `sel_${optIdx}`;
   }
-  if (row >= 7 && row <= 8) return 'action';
+  if (row >= 7 && row <= 9) return 'action';
   return 'panel';
 }
 function handleUIClick(gx, gy) {
@@ -177,6 +201,7 @@ cvs.addEventListener('mousemove', e => {
 });
 cvs.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
+  goFullScreen();
   const { gx, gy } = getGridPos(e.clientX, e.clientY);
   handleUIClick(gx, gy);
 });
@@ -198,40 +223,37 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-let joyStart = null, joyCurr = null, joyId = null;
+let touchTarget = null, touchId = null;
 cvs.addEventListener('touchstart', e => {
   e.preventDefault();
-  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
+  goFullScreen();
   const t = e.changedTouches.item(0), { gx, gy } = getGridPos(t.clientX, t.clientY);
   if (handleUIClick(gx, gy)) return;
-  if (joyId === null) {
-    joyId = t.identifier;
-    joyStart = { x: gx, y: gy };
-    joyCurr = { x: gx, y: gy };
+  if (touchId === null) {
+    touchId = t.identifier;
+    touchTarget = { x: gx, y: gy };
     sfx('ui');
   }
 }, {passive: false});
 cvs.addEventListener('touchmove', e => {
   e.preventDefault();
-  if (mo || joyId === null) return;
+  if (mo || touchId === null) return;
   for (let i = 0; i < e.changedTouches.length; i++) {
     const t = e.changedTouches.item(i);
-    if (t.identifier === joyId) {
-      joyCurr = getGridPos(t.clientX, t.clientY);
+    if (t.identifier === touchId) {
+      touchTarget = getGridPos(t.clientX, t.clientY);
       break;
     }
   }
 }, {passive: false});
 cvs.addEventListener('touchend', e => {
   for (let i = 0; i < e.changedTouches.length; i++) {
-    if (e.changedTouches.item(i).identifier === joyId) {
-      joyId = null; joyStart = null; joyCurr = null; break;
+    if (e.changedTouches.item(i).identifier === touchId) {
+      touchId = null; touchTarget = null; break;
     }
   }
 });
-cvs.addEventListener('touchcancel', () => { joyId = null; joyStart = null; joyCurr = null; });
+cvs.addEventListener('touchcancel', () => { touchId = null; touchTarget = null; });
 function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
   let bw = Math.max(wForce, title.length + 6); for (let i = 0; i < lines.length; i++) if (lines[i].length + 4 > bw) bw = lines[i].length + 4;
   const baseI = Math.floor(by), subY = (by - baseI) * CH;
@@ -256,20 +278,15 @@ function loop(now) {
     if (keys['KeyS'] || keys['ArrowDown']) { vy += 0.36 * dt; sv -= 0.012 * dt; }
     if (keys['KeyA'] || keys['ArrowLeft']) { vx -= 0.25 * dt; sv -= 0.010 * dt; }
     if (keys['KeyD'] || keys['ArrowRight']) { vx += 0.25 * dt; sv -= 0.010 * dt; }
-    if (joyStart && joyCurr) {
-      const maxR = 7.0;
-      const dxJ = Math.max(-maxR, Math.min(maxR, joyCurr.x - joyStart.x)) / maxR;
-      const dyJ = Math.max(-maxR, Math.min(maxR, joyCurr.y - joyStart.y)) / maxR;
-      if (Math.abs(dxJ) > 0.08) { vx += dxJ * 0.34 * dt; sv -= Math.abs(dxJ) * 0.008 * dt; }
-      if (Math.abs(dyJ) > 0.08) {
-        vy += dyJ * 0.38 * dt;
-        if (dyJ < -0.15) { sv += 0.012 * dt; if (tick % 3 === 0) burst(x, y + ry, 1, 6); }
-      }
-      vx *= Math.pow(0.94, dt);
+    if (touchTarget) {
+      const dxM = touchTarget.x - x, dyM = (touchTarget.y - 2.0) - y;
+      vx += dxM * 0.065 * dt; vy += dyM * 0.075 * dt;
+      vx *= Math.pow(0.84, dt); vy *= Math.pow(0.84, dt);
+      if (dyM < -2 && tick % 4 === 0) { sv += 0.012 * dt; burst(x, y + ry, 1, 6); }
     }
     vx = Math.max(-4.2, Math.min(4.2, vx)); vy = Math.max(-4.5, Math.min(5.0, vy));
     if (combo > 1 && (ct -= (1 / 60) * dt) <= 0) combo = 1;
-    vy += gr.v * lc.gm * (joyStart ? 0.55 : 1.0) * dt; y += vy * dt; x += vx * dt; vx *= 0.992; sv = (sv + (1.0 - sq) * 0.28) * 0.78; sq = Math.max(0.42, Math.min(1.65, sq + sv));
+    vy += gr.v * lc.gm * (touchTarget ? 0.15 : 1.0) * dt; y += vy * dt; x += vx * dt; vx *= 0.992; sv = (sv + (1.0 - sq) * 0.28) * 0.78; sq = Math.max(0.42, Math.min(1.65, sq + sv));
     rx = (r * 2.0) / Math.sqrt(sq); ry = r * sq;
     if (x - rx <= 0) { const ix = Math.abs(vx); x = rx; vx = ix * bnc; if (ix > 0.3) sv += Math.min(0.5, ix * it.s); if (ix > 0.6) { burst(1, y, Math.floor(ix * 5), 3); sfx('hit'); } }
     else if (x + rx >= W - 1) { const ix = Math.abs(vx); x = W - 1 - rx; vx = -ix * bnc; if (ix > 0.3) sv += Math.min(0.5, ix * it.s); if (ix > 0.6) { burst(W - 2, y, Math.floor(ix * 5), 3); sfx('hit'); } }
@@ -359,19 +376,7 @@ function loop(now) {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.05 * dt; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } const px = Math.floor(p.x), py = Math.floor(p.y); if (px >= 1 && px < W - 1 && py >= 1 && py < GY) { const idx = py * W + px; cBuf[idx] = '01*+'.charAt(Math.floor(Math.random() * 4)); aBuf[idx] = p.col; oxBuf[idx] = (p.x - px) * CW; oyBuf[idx] = (p.y - py) * CH; } }
   for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.y -= 0.12 * dt; p.life -= dt; if (p.life <= 0) { pops.splice(i, 1); continue; } const py = Math.floor(p.y); if (py >= 1 && py < GY) for (let j = 0; j < p.txt.length; j++) { const px = Math.floor(p.x) - Math.floor(p.txt.length / 2) + j; if (px >= 1 && px < W - 1) { cBuf[py * W + px] = p.txt.charAt(j); aBuf[py * W + px] = 7; } } }
 
-  if (joyStart && joyCurr && !mo) {
-    const jx = Math.round(joyStart.x), jy = Math.round(joyStart.y);
-    if (jx >= 2 && jx < W - 2 && jy >= 1 && jy < GY) {
-      cBuf[jy * W + jx - 1] = '('; aBuf[jy * W + jx - 1] = 6;
-      cBuf[jy * W + jx] = '+'; aBuf[jy * W + jx] = 6;
-      cBuf[jy * W + jx + 1] = ')'; aBuf[jy * W + jx + 1] = 6;
-    }
-    const kx = Math.round(joyStart.x + Math.max(-6, Math.min(6, joyCurr.x - joyStart.x)));
-    const ky = Math.round(joyStart.y + Math.max(-4, Math.min(4, joyCurr.y - joyStart.y)));
-    if (kx >= 1 && kx < W - 1 && ky >= 1 && ky < GY) { cBuf[ky * W + kx] = '@'; aBuf[ky * W + kx] = 7; }
-  }
-
-  const hw = getHudWidth(), stacked = W < 88;
+  const hw = getHudWidth(), stacked = W < 86;
   const touch1 = !mo && x - rx * 1.4 < hw + 2 && y - ry * 1.5 < 6;
   const t1Y = touch1 ? -4.5 : 1;
   hud1X = 1; hud1Y += (t1Y - hud1Y) * (1 - Math.pow(0.84, dt));
@@ -383,7 +388,12 @@ function loop(now) {
 
   const filled = combo > 1 ? Math.floor((ct / 2.4) * 10) : 0, cb = '#'.repeat(filled) + '-'.repeat(10 - filled);
   drawBox(cBuf, aBuf, Math.round(hud1X), hud1Y, [`SCORE:${String(score).padStart(6,'0')} | BANK:${String(bank).padStart(6,'0')}`, `COMBO:x${String(combo).padEnd(2,' ')} [${cb}]`], 'NET.SCORE', hw, oyBuf);
-  drawBox(cBuf, aBuf, Math.round(hud2X), hud2Y, [`CAT:${it.n.padEnd(7,' ')} | LOC:${lc.n.padEnd(9,' ')} | ${String(fps).padStart(2,' ')}FPS`, '[Tap / Tab] Open Shop & Config'], 'SYS.STATUS', hw, oyBuf);
+  drawBox(cBuf, aBuf, Math.round(hud2X), hud2Y, [`CAT:${it.n.padEnd(7,' ')} | LOC:${lc.n.padEnd(9,' ')} | ${String(fps).padStart(2,' ')}FPS`, '[WASD/Drag] Move  [Tab] Config'], 'SYS.STATUS', hw, oyBuf);
+
+  if (!mo) {
+    const sb = getShopBtnRect();
+    drawBox(cBuf, aBuf, sb.x, sb.y, ['  SHOP / CONFIG  '], 'MENU', sb.w);
+  }
 
   ctx.fillStyle = lc.bg; ctx.fillRect(0, 0, cvs.width, cvs.height);
   ctx.font = `bold ${Math.max(8, CH - 1)}px Consolas, "Courier New", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
@@ -403,7 +413,7 @@ function loop(now) {
   }
 
   if (mo) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'; ctx.fillRect(0, 0, cvs.width, cvs.height);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.78)'; ctx.fillRect(0, 0, cvs.width, cvs.height);
     const m = getMenuRect(), mBuf = new Array(W * H).fill(' '), maBuf = new Uint8Array(W * H);
     ctx.fillStyle = lc.bg; ctx.fillRect(m.x * CW, m.y * CH, m.w * CW, m.h * CH);
     const cObj = FRUITS[catCursor], lObj = LOCS[locCursor];
@@ -411,26 +421,27 @@ function loop(now) {
     const lLbl = unLocs[locCursor] ? lObj.n : `LOCK(${lObj.cost})`;
     const vals = [cLbl, lLbl, gr.n, `${Math.round(bm * 100)}%`, RAINS.at(ri).n];
     const names = ['CAT', 'LOCATION', 'GRAVITY', 'BOUNCE', 'RAIN'];
-    const innerW = m.w - 4, valW = Math.max(10, innerW - 20);
+    const innerW = m.w - 4, valW = Math.max(10, innerW - 18);
     const boxLines = [];
     for (let i = 0; i < 5; i++) {
       const pfx = i === ms ? '>' : ' ';
-      const lArw = hoverBtn === `dec_${i}` ? '<<' : '< ';
-      const rArw = hoverBtn === `inc_${i}` ? '>>' : ' >';
+      const lArw = hoverBtn === `dec_${i}` ? '<<' : ' <';
+      const rArw = hoverBtn === `inc_${i}` ? '>>' : '> ';
       const vStr = vals[i].slice(0, valW);
       const mid = vStr.padStart(Math.floor((valW + vStr.length) / 2)).padEnd(valW);
-      boxLines.push(`${pfx}${names[i].padEnd(9)}:${lArw}${mid}${rArw}`);
+      boxLines.push(`${pfx}${names[i].padEnd(8)}:${lArw}${mid}${rArw}`);
     }
     boxLines.push('-'.repeat(innerW));
     const needCat = ms === 0 && !unCats[catCursor], needLoc = ms === 1 && !unLocs[locCursor];
     if (needCat || needLoc) {
       const cost = needCat ? cObj.cost : lObj.cost, ok = bank >= cost;
-      const btn = ok ? `[ UNLOCK: ${cost} PTS ]` : `[ NEED ${cost} (BANK:${bank}) ]`;
+      const btn = ok ? `[ TAP TO UNLOCK: ${cost} PTS ]` : `[ NEED ${cost} (BANK:${bank}) ]`;
       boxLines.push(btn.padStart(Math.floor((innerW + btn.length) / 2)).padEnd(innerW));
     } else {
-      const btn = `[ BANK: ${bank} | CLOSE ]`;
+      const btn = `[ BANK: ${bank} | TAP TO CLOSE ]`;
       boxLines.push(btn.padStart(Math.floor((innerW + btn.length) / 2)).padEnd(innerW));
     }
+    boxLines.push(' '.repeat(innerW));
     drawBox(mBuf, maBuf, m.x, m.y, boxLines, `SYS.CONFIG [X]`, m.w);
     for (let py = m.y; py < m.y + m.h; py++) {
       const off = py * W, Ypx = py * CH;
