@@ -198,21 +198,40 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-let touchPt = null;
+let joyStart = null, joyCurr = null, joyId = null;
 cvs.addEventListener('touchstart', e => {
-  e.preventDefault(); const t = e.changedTouches.item(0), { gx, gy } = getGridPos(t.clientX, t.clientY);
+  e.preventDefault();
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+  const t = e.changedTouches.item(0), { gx, gy } = getGridPos(t.clientX, t.clientY);
   if (handleUIClick(gx, gy)) return;
-  touchPt = {x: gx, y: gy}; sfx('ui');
+  if (joyId === null) {
+    joyId = t.identifier;
+    joyStart = { x: gx, y: gy };
+    joyCurr = { x: gx, y: gy };
+    sfx('ui');
+  }
 }, {passive: false});
 cvs.addEventListener('touchmove', e => {
-  e.preventDefault(); if (!touchPt || mo) return;
-  const t = e.changedTouches.item(0), { gx, gy } = getGridPos(t.clientX, t.clientY);
-  vx = Math.max(-4.2, Math.min(4.2, vx + (gx - touchPt.x) * 0.18));
-  vy = Math.max(-4.5, Math.min(5.0, vy + (gy - touchPt.y) * 0.20));
-  if (gy < touchPt.y) { sv += 0.015; burst(x, y + r * sq, 1, 6); }
-  touchPt = {x: gx, y: gy};
+  e.preventDefault();
+  if (mo || joyId === null) return;
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches.item(i);
+    if (t.identifier === joyId) {
+      joyCurr = getGridPos(t.clientX, t.clientY);
+      break;
+    }
+  }
 }, {passive: false});
-cvs.addEventListener('touchend', () => { touchPt = null; });
+cvs.addEventListener('touchend', e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches.item(i).identifier === joyId) {
+      joyId = null; joyStart = null; joyCurr = null; break;
+    }
+  }
+});
+cvs.addEventListener('touchcancel', () => { joyId = null; joyStart = null; joyCurr = null; });
 function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
   let bw = Math.max(wForce, title.length + 6); for (let i = 0; i < lines.length; i++) if (lines[i].length + 4 > bw) bw = lines[i].length + 4;
   const baseI = Math.floor(by), subY = (by - baseI) * CH;
@@ -225,7 +244,7 @@ function drawBox(cBuf, aBuf, bx, by, lines, title, wForce = 0, oyBuf = null) {
     for (let i = 0; i < bw; i++) { const idx = py * W + bx + i; cBuf[idx] = row[i]; aBuf[idx] = row[i] === '|' ? 6 : 7; if (oyBuf) oyBuf[idx] = subY; }
   }
   const pyBot = baseI + 1 + lines.length;
-  if (pyBot >= 0) for (let i = 0; i < bw; i++) { const idx = pyBot * W + bx + i; cBuf[idx] = bot[i]; aBuf[idx] = 6; if (oyBuf) oyBuf[idx] = subY; }
+  if (pyBot >= 0) for (let i = 0; i < bw; i++) { const idx = pyBot * W + bx + i; cBuf[pyBot * W + bx + i] = bot[i]; aBuf[pyBot * W + bx + i] = 6; if (oyBuf) oyBuf[idx] = subY; }
 }
 let lastT = performance.now(), fps = 60, frames = 0, tf = lastT;
 function loop(now) {
@@ -237,9 +256,20 @@ function loop(now) {
     if (keys['KeyS'] || keys['ArrowDown']) { vy += 0.36 * dt; sv -= 0.012 * dt; }
     if (keys['KeyA'] || keys['ArrowLeft']) { vx -= 0.25 * dt; sv -= 0.010 * dt; }
     if (keys['KeyD'] || keys['ArrowRight']) { vx += 0.25 * dt; sv -= 0.010 * dt; }
+    if (joyStart && joyCurr) {
+      const maxR = 7.0;
+      const dxJ = Math.max(-maxR, Math.min(maxR, joyCurr.x - joyStart.x)) / maxR;
+      const dyJ = Math.max(-maxR, Math.min(maxR, joyCurr.y - joyStart.y)) / maxR;
+      if (Math.abs(dxJ) > 0.08) { vx += dxJ * 0.34 * dt; sv -= Math.abs(dxJ) * 0.008 * dt; }
+      if (Math.abs(dyJ) > 0.08) {
+        vy += dyJ * 0.38 * dt;
+        if (dyJ < -0.15) { sv += 0.012 * dt; if (tick % 3 === 0) burst(x, y + ry, 1, 6); }
+      }
+      vx *= Math.pow(0.94, dt);
+    }
     vx = Math.max(-4.2, Math.min(4.2, vx)); vy = Math.max(-4.5, Math.min(5.0, vy));
     if (combo > 1 && (ct -= (1 / 60) * dt) <= 0) combo = 1;
-    vy += gr.v * lc.gm * dt; y += vy * dt; x += vx * dt; vx *= 0.992; sv = (sv + (1.0 - sq) * 0.28) * 0.78; sq = Math.max(0.42, Math.min(1.65, sq + sv));
+    vy += gr.v * lc.gm * (joyStart ? 0.55 : 1.0) * dt; y += vy * dt; x += vx * dt; vx *= 0.992; sv = (sv + (1.0 - sq) * 0.28) * 0.78; sq = Math.max(0.42, Math.min(1.65, sq + sv));
     rx = (r * 2.0) / Math.sqrt(sq); ry = r * sq;
     if (x - rx <= 0) { const ix = Math.abs(vx); x = rx; vx = ix * bnc; if (ix > 0.3) sv += Math.min(0.5, ix * it.s); if (ix > 0.6) { burst(1, y, Math.floor(ix * 5), 3); sfx('hit'); } }
     else if (x + rx >= W - 1) { const ix = Math.abs(vx); x = W - 1 - rx; vx = -ix * bnc; if (ix > 0.3) sv += Math.min(0.5, ix * it.s); if (ix > 0.6) { burst(W - 2, y, Math.floor(ix * 5), 3); sfx('hit'); } }
@@ -328,6 +358,18 @@ function loop(now) {
   }
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.05 * dt; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } const px = Math.floor(p.x), py = Math.floor(p.y); if (px >= 1 && px < W - 1 && py >= 1 && py < GY) { const idx = py * W + px; cBuf[idx] = '01*+'.charAt(Math.floor(Math.random() * 4)); aBuf[idx] = p.col; oxBuf[idx] = (p.x - px) * CW; oyBuf[idx] = (p.y - py) * CH; } }
   for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.y -= 0.12 * dt; p.life -= dt; if (p.life <= 0) { pops.splice(i, 1); continue; } const py = Math.floor(p.y); if (py >= 1 && py < GY) for (let j = 0; j < p.txt.length; j++) { const px = Math.floor(p.x) - Math.floor(p.txt.length / 2) + j; if (px >= 1 && px < W - 1) { cBuf[py * W + px] = p.txt.charAt(j); aBuf[py * W + px] = 7; } } }
+
+  if (joyStart && joyCurr && !mo) {
+    const jx = Math.round(joyStart.x), jy = Math.round(joyStart.y);
+    if (jx >= 2 && jx < W - 2 && jy >= 1 && jy < GY) {
+      cBuf[jy * W + jx - 1] = '('; aBuf[jy * W + jx - 1] = 6;
+      cBuf[jy * W + jx] = '+'; aBuf[jy * W + jx] = 6;
+      cBuf[jy * W + jx + 1] = ')'; aBuf[jy * W + jx + 1] = 6;
+    }
+    const kx = Math.round(joyStart.x + Math.max(-6, Math.min(6, joyCurr.x - joyStart.x)));
+    const ky = Math.round(joyStart.y + Math.max(-4, Math.min(4, joyCurr.y - joyStart.y)));
+    if (kx >= 1 && kx < W - 1 && ky >= 1 && ky < GY) { cBuf[ky * W + kx] = '@'; aBuf[ky * W + kx] = 7; }
+  }
 
   const hw = getHudWidth(), stacked = W < 88;
   const touch1 = !mo && x - rx * 1.4 < hw + 2 && y - ry * 1.5 < 6;
